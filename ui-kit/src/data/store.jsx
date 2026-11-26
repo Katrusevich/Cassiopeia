@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
+import * as api from './api.js';
 import { addDays, todayISO } from './dates.js';
 import { defaultVision, seedTasks } from './mock.js';
 import { parseMessage } from './parse.js';
@@ -35,6 +36,13 @@ function reducer(state, a) {
       return { ...state, messages: [...state.messages, a.message] };
     case 'proposal':
       return { ...state, proposal: a.proposal };
+    case 'live':
+      // Знайшли бекенд: переходимо з демо-даних на дані з бази
+      return { ...state, live: true, tasks: a.tasks };
+    case 'tasks':
+      return { ...state, tasks: a.tasks };
+    case 'history':
+      return { ...state, messages: [greeting, ...a.messages] };
     case 'vision':
       return { ...state, vision: a.text };
     case 'toast':
@@ -47,7 +55,7 @@ function reducer(state, a) {
 const EXAMPLE = 'Finish the report by 6 PM, call the client at 12:30 tomorrow, and gym in the evening';
 
 function initialState(preset) {
-  const base = { tasks: seedTasks(todayISO()), messages: [greeting], proposal: null, vision: defaultVision, toast: null };
+  const base = { tasks: seedTasks(todayISO()), messages: [greeting], proposal: null, vision: defaultVision, toast: null, live: false };
   if (preset === 'plan') {
     // Знімок посеред сценарію: ШІ вже запропонував план, користувач його перевіряє.
     return {
@@ -76,9 +84,61 @@ export function AppProvider({ children, preset }) {
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const refresh = useCallback(() => api.fetchTasks(today).then((tasks) => dispatch({ type: 'tasks', tasks })), [today]);
+
+  // Є бекенд (той самий сервер) → працюємо з базою й живим ШІ; немає → лишаємось у демо-режимі.
+  useEffect(() => {
+    if (preset) return undefined; // історії Storybook завжди демо
+    let off = false;
+    api
+      .fetchTasks(today)
+      .then((tasks) => {
+        if (off) return null;
+        dispatch({ type: 'live', tasks });
+        return api.fetchHistory();
+      })
+      .then((history) => {
+        if (!off && history && history.length) dispatch({ type: 'history', messages: history });
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [today, preset]);
+
+  const fail = () => showToast({ text: 'Could not reach the server. Try again.', tone: 'error' });
+
+  // Дії над завданнями: у живому режимі йдуть у бекенд, у демо змінюють локальний стан.
+  const actions = {
+    toggleTask: (id) => {
+      if (!state.live) return dispatch({ type: 'toggle', id });
+      const t = state.tasks.find((x) => x.id === id);
+      return api.setDone(id, t.status !== 'done').then(refresh).catch(fail);
+    },
+    forwardTask: (t) => {
+      if (!state.live) {
+        dispatch({ type: 'forward', id: t.id });
+        return showToast({ text: `“${t.title}” pushed to the next slot`, action: 'Undo', onAction: () => dispatch({ type: 'undo', id: t.id }) });
+      }
+      // Бекенд не має «скасувати перенесення», тому в живому режимі без Undo
+      return api
+        .forwardTask(t.id)
+        .then(refresh)
+        .then(() => showToast({ text: `“${t.title}” pushed to the next slot` }))
+        .catch(fail);
+    },
+    addQuickTask: (title) => {
+      if (!state.live) {
+        return dispatch({ type: 'add', tasks: [{ id: Date.now(), title, date: today, time: null, duration: 30, category: 'Personal', priority: 3, status: 'todo' }] });
+      }
+      return api.quickAdd(title).then(refresh).catch(fail);
+    },
+    refresh,
+  };
+
   const value = useMemo(
-    () => ({ ...state, today, dispatch, showToast }),
-    [state, today, showToast],
+    () => ({ ...state, today, dispatch, showToast, ...actions }),
+    [state, today, showToast, refresh],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

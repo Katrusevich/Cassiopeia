@@ -4,6 +4,7 @@
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -40,6 +41,12 @@ app.include_router(pages.router)  # /vision, /week, /month, /year, /tracker
 # 2. Монтуємо папку зі статикою (CSS, JS, зображення)
 # Важливо: це має йти після роутерів, щоб уникнути конфліктів шляхів
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# 3. Новий інтерфейс (ui-kit, React) віддається з цього ж сервера: http://127.0.0.1:8000/app/
+# Збірка: cd ui-kit && npm run build:server. Без збірки застосунок працює як раніше.
+UI_DIST = Path(__file__).parent / "ui-kit" / "dist"
+if UI_DIST.is_dir():
+    app.mount("/app", StaticFiles(directory=UI_DIST, html=True), name="ui")
 
 if __name__ == "__main__":
     import uvicorn

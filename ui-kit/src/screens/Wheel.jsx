@@ -1,6 +1,7 @@
 import { ArrowLeft, Compass, LineChart, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, BalanceWheel, Button, Card, Field, ProgressBar } from '../components/index.js';
+import * as api from '../data/api.js';
 import { trackerRows, WHEEL_MAX, wheelActions, wheelData } from '../data/mock.js';
 import { useApp } from '../data/store.jsx';
 
@@ -11,8 +12,14 @@ const Back = ({ navigate }) => (
 );
 
 export function Wheel({ navigate }) {
+  const { live } = useApp();
   const [insights, setInsights] = useState(false);
-  const weakest = [...wheelData].sort((a, b) => a.value - b.value).slice(0, 3);
+  const [data, setData] = useState(wheelData);
+  // Живий режим: оцінки з бази (їх змінює агент у чаті), інакше демо-дані
+  useEffect(() => {
+    if (live) api.fetchWheel().then(setData).catch(() => {});
+  }, [live]);
+  const weakest = [...data].sort((a, b) => a.value - b.value).slice(0, 3);
   return (
     <div className="stack stack--lg">
       <header className="screen-head">
@@ -23,7 +30,7 @@ export function Wheel({ navigate }) {
       </header>
 
       <Card variant="elevated">
-        <BalanceWheel data={wheelData} max={WHEEL_MAX} />
+        <BalanceWheel data={data} max={WHEEL_MAX} />
         <p className="t-small t-muted" style={{ textAlign: 'center' }}>
           {weakest[0].label} and {weakest[1].label} need attention this week.
         </p>

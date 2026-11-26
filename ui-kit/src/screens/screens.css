@@ -91,6 +91,11 @@
 .chat__composer textarea.cs-field__control {
   min-height: 3.5rem;
 }
+.quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 .proposal-row {
   display: flex;
   flex-direction: column;

@@ -8,7 +8,7 @@ const byPriority = (a, b) => a.priority - b.priority || (a.time || '99').localeC
 const meta = (t) => `${t.category} · ${t.duration} min`;
 
 export function Today({ navigate }) {
-  const { tasks, today, dispatch, showToast } = useApp();
+  const { tasks, today, toggleTask, forwardTask, addQuickTask } = useApp();
   const [title, setTitle] = useState('');
   const todays = tasks.filter((t) => t.date === today);
   const open = todays.filter((t) => t.status !== 'done').sort(byPriority);
@@ -16,15 +16,10 @@ export function Today({ navigate }) {
   const rest = [...open.slice(3), ...todays.filter((t) => t.status === 'done')];
   const doneCount = todays.filter((t) => t.status === 'done').length;
 
-  const forward = (t) => {
-    dispatch({ type: 'forward', id: t.id });
-    showToast({ text: `“${t.title}” pushed to the next slot`, action: 'Undo', onAction: () => dispatch({ type: 'undo', id: t.id }) });
-  };
-
   const quickAdd = (e) => {
     e.preventDefault();
     if (!title.trim()) return;
-    dispatch({ type: 'add', tasks: [{ id: Date.now(), title: title.trim(), date: today, time: null, duration: 30, category: 'Personal', priority: 3, status: 'todo' }] });
+    addQuickTask(title.trim());
     setTitle('');
   };
 
@@ -36,8 +31,8 @@ export function Today({ navigate }) {
       meta={isTop ? `Top 3 · ${meta(t)}` : meta(t)}
       time={t.time}
       status={t.status}
-      onToggle={() => dispatch({ type: 'toggle', id: t.id })}
-      onForward={() => forward(t)}
+      onToggle={() => toggleTask(t.id)}
+      onForward={() => forwardTask(t)}
     />
   );
 
