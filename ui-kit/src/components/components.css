@@ -409,11 +409,14 @@ textarea.cs-field__control {
   margin-left: auto;
   border: 0;
   background: transparent;
-  color: var(--color-accent);
+  color: var(--color-accent-soft); /* світле золото: ≥5:1 на всіх тостах */
   font: inherit;
   font-weight: var(--fw-bold);
   text-decoration: underline;
   cursor: pointer;
+}
+.cs-toast__action:focus-visible {
+  outline-color: var(--color-on-primary); /* темне кільце не видно на темному тості */
 }
 
 /* ---------- BalanceWheel (SVG) ---------- */

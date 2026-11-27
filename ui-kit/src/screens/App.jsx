@@ -1,5 +1,5 @@
 import { Calendar, CalendarDays, Clock, Globe, MessageCircle, PieChart } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavBar, Toast } from '../components/index.js';
 import { AppProvider, useApp } from '../data/store.jsx';
 import { Month, Week, Year } from './Calendar.jsx';
@@ -22,21 +22,33 @@ const NAV_OF = { vision: 'wheel', tracker: 'wheel' };
 
 function Shell({ initialScreen, syncHash }) {
   const [screen, setScreen] = useState(initialScreen);
-  const { toast } = useApp();
+  const { toast, pauseToast, resumeToast } = useApp();
   const Screen = SCREENS[screen];
+  const mainRef = useRef(null);
+  const first = useRef(true);
 
   useEffect(() => {
     if (syncHash) window.location.hash = screen;
     window.scrollTo?.(0, 0);
+    // Після зміни екрана фокус на його <h1>: клавіатура й скрінрідер «переходять» разом з екраном.
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const h1 = mainRef.current?.querySelector('h1');
+    if (h1) {
+      h1.setAttribute('tabindex', '-1');
+      h1.focus({ preventScroll: true });
+    }
   }, [screen, syncHash]);
 
   return (
     <div className="app">
-      <main className="app__main">
+      <main className="app__main" ref={mainRef}>
         <Screen navigate={setScreen} />
       </main>
       {toast && (
-        <div className="app__toast">
+        <div className="app__toast" onMouseEnter={pauseToast} onMouseLeave={resumeToast} onFocus={pauseToast} onBlur={resumeToast}>
           <Toast tone={toast.tone} action={toast.action} onAction={toast.onAction}>
             {toast.text}
           </Toast>

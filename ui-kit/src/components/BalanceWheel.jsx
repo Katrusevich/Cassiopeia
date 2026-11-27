@@ -9,7 +9,13 @@ export function BalanceWheel({ data, max = 9 }) {
   const ring = (f) => data.map((_, i) => point(i, R * f).join(',')).join(' ');
   const area = data.map((d, i) => point(i, (R * d.value) / max).join(',')).join(' ');
   return (
-    <svg className="cs-wheel" viewBox="0 0 390 280" role="img" aria-label="Wheel of balance">
+    // Текстова альтернатива: скрінрідер читає всі оцінки, а не лише назву діаграми.
+    <svg
+      className="cs-wheel"
+      viewBox="0 0 390 280"
+      role="img"
+      aria-label={`Wheel of balance: ${data.map((d) => `${d.label} ${d.value} of ${max}`).join(', ')}`}
+    >
       {[0.25, 0.5, 0.75, 1].map((f) => (
         <polygon key={f} className="cs-wheel__grid" points={ring(f)} />
       ))}

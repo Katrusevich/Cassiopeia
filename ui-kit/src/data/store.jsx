@@ -6,6 +6,25 @@ import { parseMessage } from './parse.js';
 
 const Ctx = createContext(null);
 
+// Демо-режим зберігає задачі, чат і Vision у браузері, щоб вони не зникали після перезавантаження.
+// Сховище може бути недоступне (приватне вікно, заблоковані дані), тому все в try/catch.
+const STORE_KEY = 'cassiopeia-demo-v1';
+function loadDemo() {
+  try {
+    return JSON.parse(localStorage.getItem(STORE_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+function saveDemo(data) {
+  try {
+    if (data) localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    else localStorage.removeItem(STORE_KEY);
+  } catch {
+    /* без сховища демо просто працює в пам'яті */
+  }
+}
+
 const greeting = {
   id: 'g',
   role: 'assistant',
@@ -38,7 +57,8 @@ function reducer(state, a) {
       return { ...state, proposal: a.proposal };
     case 'live':
       // Знайшли бекенд: переходимо з демо-даних на дані з бази
-      return { ...state, live: true, tasks: a.tasks };
+      // (збережений демо-чат не показуємо: історія приходить із бази)
+      return { ...state, live: true, tasks: a.tasks, messages: [greeting] };
     case 'tasks':
       return { ...state, tasks: a.tasks };
     case 'history':
@@ -47,6 +67,9 @@ function reducer(state, a) {
       return { ...state, vision: a.text };
     case 'toast':
       return { ...state, toast: a.toast };
+    case 'reset':
+      // Скинути демо до початкових даних (кнопка Reset demo)
+      return { ...initialState(), toast: state.toast };
     default:
       return state;
   }
@@ -68,7 +91,8 @@ function initialState(preset) {
       proposal: parseMessage(EXAMPLE, todayISO()),
     };
   }
-  return base;
+  const saved = preset ? null : loadDemo();
+  return saved ? { ...base, tasks: saved.tasks, messages: saved.messages, vision: saved.vision } : base;
 }
 
 /** preset: undefined | 'plan' — початковий стан для демонстрації (Storybook). */
@@ -77,12 +101,31 @@ export function AppProvider({ children, preset }) {
   const [state, dispatch] = useReducer(reducer, preset, initialState);
 
   const timer = useRef();
-  const showToast = useCallback((toast) => {
+  const hideLater = useCallback(() => {
     clearTimeout(timer.current);
-    dispatch({ type: 'toast', toast });
     timer.current = setTimeout(() => dispatch({ type: 'toast', toast: null }), 5000);
   }, []);
+  const showToast = useCallback(
+    (toast) => {
+      dispatch({ type: 'toast', toast });
+      hideLater();
+    },
+    [hideLater],
+  );
+  // Поки тост під курсором або у фокусі, він не зникає (час на Undo для клавіатури й скрінрідера).
+  const pauseToast = useCallback(() => clearTimeout(timer.current), []);
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // Зберігаємо лише в демо-режимі: у живому режимі дані живуть у базі на сервері.
+  useEffect(() => {
+    if (preset || state.live) return;
+    saveDemo({ tasks: state.tasks, messages: state.messages, vision: state.vision });
+  }, [preset, state.live, state.tasks, state.messages, state.vision]);
+
+  const resetDemo = useCallback(() => {
+    saveDemo(null);
+    dispatch({ type: 'reset' });
+  }, []);
 
   const refresh = useCallback(() => api.fetchTasks(today).then((tasks) => dispatch({ type: 'tasks', tasks })), [today]);
 
@@ -137,8 +180,8 @@ export function AppProvider({ children, preset }) {
   };
 
   const value = useMemo(
-    () => ({ ...state, today, dispatch, showToast, ...actions }),
-    [state, today, showToast, refresh],
+    () => ({ ...state, today, dispatch, showToast, pauseToast, resumeToast: hideLater, resetDemo, ...actions }),
+    [state, today, showToast, pauseToast, hideLater, resetDemo, refresh],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

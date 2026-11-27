@@ -1,4 +1,4 @@
-import { MessageCircle, Plus } from 'lucide-react';
+import { MessageCircle, Plus, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, Card, Field, ProgressBar, TaskItem } from '../components/index.js';
 import { fmt } from '../data/dates.js';
@@ -8,7 +8,7 @@ const byPriority = (a, b) => a.priority - b.priority || (a.time || '99').localeC
 const meta = (t) => `${t.category} · ${t.duration} min`;
 
 export function Today({ navigate }) {
-  const { tasks, today, toggleTask, forwardTask, addQuickTask } = useApp();
+  const { tasks, today, live, toggleTask, forwardTask, addQuickTask, resetDemo, showToast } = useApp();
   const [title, setTitle] = useState('');
   const todays = tasks.filter((t) => t.date === today);
   const open = todays.filter((t) => t.status !== 'done').sort(byPriority);
@@ -84,11 +84,26 @@ export function Today({ navigate }) {
       )}
 
       <form className="quick-add" onSubmit={quickAdd}>
-        <Field aria-label="Quick add" placeholder="Quick add a task…" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Field label="Quick add a task" placeholder="Quick add a task…" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Button type="submit" icon={Plus} disabled={!title.trim()}>
           Add
         </Button>
       </form>
+
+      {!live && (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={RotateCcw}
+          onClick={() => {
+            if (!window.confirm('Reset the demo? Your tasks, chat and vision will return to the sample data.')) return;
+            resetDemo();
+            showToast({ text: 'Demo reset to sample data' });
+          }}
+        >
+          Reset demo
+        </Button>
+      )}
     </div>
   );
 }

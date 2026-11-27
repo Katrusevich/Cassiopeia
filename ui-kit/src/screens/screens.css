@@ -56,7 +56,7 @@
 
 .quick-add {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end; /* кнопка на рівні поля, а не підпису */
   gap: var(--space-3);
 }
 .quick-add .cs-field {

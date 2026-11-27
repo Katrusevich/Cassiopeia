@@ -22,7 +22,7 @@ export function Field({ label, hint, error, multiline, id, className, ...rest })
         {...rest}
       />
       {note && (
-        <span id={`${fid}-note`} className="cs-field__hint">
+        <span id={`${fid}-note`} className="cs-field__hint" role={error ? 'alert' : undefined}>
           {note}
         </span>
       )}

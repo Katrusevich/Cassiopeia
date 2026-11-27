@@ -23,12 +23,12 @@
   --green-600: #3f6b53;
   --green-100: #dce8e0;
 
-  --gold-600: #a8851a;
+  --gold-600: #816614; /* темніше для тексту: ≥4.5:1 на кремових фонах */
   --gold-500: #c9a227;
   --gold-300: #e3cd7e;
   --gold-100: #f6edc9;
 
-  --camel-500: #bfa07a;
+  --camel-500: #9a8162; /* рамки полів: ≥3:1 */
   --camel-300: #d4bd9e;
 
   --cream-50: #fffdf8;
@@ -37,7 +37,7 @@
   --cream-300: #ebe5d9;
 
   --gray-700: #4a525e;
-  --gray-600: #6a717d;
+  --gray-600: #616772; /* приглушений текст: ≥4.5:1 */
   --gray-400: #a5aab3;
 
   --red-700: #8b3a3a;
@@ -75,7 +75,7 @@
   --color-text-inverse: var(--cream-100);
   --color-disabled-bg: var(--cream-300);
   --color-disabled-fg: var(--gray-400);
-  --color-focus-ring: var(--gold-500);
+  --color-focus-ring: var(--navy-900); /* ≥3:1 на всіх фонах, не залежить від теми */
 
   /* Semantic: success / error / warning */
   --color-success: var(--leaf-700);

@@ -118,7 +118,7 @@ export function Chat({ navigate }) {
               {proposal.length === 0 && <p className="t-small t-muted">No tasks left in the plan.</p>}
               {proposal.map((t) => (
                 <div key={t.id} className="proposal-row">
-                  <Field aria-label="Task title" value={t.title} onChange={(e) => edit(t.id, e.target.value)} error={t.title.trim() ? undefined : 'Title can’t be empty'} />
+                  <Field label="Task title" value={t.title} onChange={(e) => edit(t.id, e.target.value)} error={t.title.trim() ? undefined : 'Title can’t be empty'} />
                   <div className="proposal-row__meta">
                     <Badge tone="gold">{t.time || 'any time'}</Badge>
                     <Badge>{fmt(t.date, { weekday: 'short', day: 'numeric', month: 'short' })}</Badge>
@@ -144,7 +144,7 @@ export function Chat({ navigate }) {
       <form className="chat__composer" onSubmit={send}>
         <Field
           multiline
-          aria-label="Message"
+          label="Message"
           placeholder="Tell me what’s on your mind…"
           value={text}
           onChange={(e) => setText(e.target.value)}
