@@ -15,6 +15,20 @@
 - Не вигадувати: ціни, ліміти, назви моделей перевіряти на офіційних сторінках, а не з пам'яті.
 - Катя працює в команді з Поліною. Поліна користується власним Claude, який надсилає Каті `.md`-файли із запитами на перевірку. Правила в них ті самі: «код — істина», відповідь за шаблоном, нічого не міняти без згоди Каті.
 
+## 0.1 Робоча папка
+
+- **Репозиторій і робоча папка:** `C:\Users\KateKas\Desktop\Design_Cassiopeia\Cassiopeia` (тут лежить `.git`). Відкривай у ній PyCharm/VS Code і новий чат.
+- Зовнішня папка `Design_Cassiopeia` лише контейнер: у ній `.idea` (налаштування PyCharm) і сторонній `main.py`, це шаблон PyCharm («Hi, PyCharm»), він **не** частина проєкту. Не плутати з `Cassiopeia\main.py` (FastAPI).
+- Цей файл лежить у гілці `pz3-live-ai`. Якщо перемкнутись на `main`, його не буде видно, доки гілку не влито: `git branch --show-current`. Копія є також у зовнішній папці `Design_Cassiopeia\PROJECT-CONTEXT.md`.
+
+## 0.2 Порядок огляду коду перед тестом
+
+1. `PROJECT-CONTEXT.md`, `RUN-AND-TEST.md`.
+2. **Бекенд:** `main.py` → `core/config.py` → `models/database.py` → `services/gemini_agent.py` → `routers/chat.py`, `routers/tasks.py`, `routers/views.py`.
+3. **ui-kit:** `src/styles/tokens.css` → `src/components/components.css` → `Button.jsx`, `TaskItem.jsx` → `src/data/store.jsx`, `api.js`, `parse.js` → `src/screens/*.jsx`.
+4. **Запуск і тест:** розділ 4 нижче (або `RUN-AND-TEST.md`), потім 10 тестів із чеклиста.
+5. Що змінено в цій гілці порівняно з `main`: `git diff main..pz3-live-ai --stat` (основні зміни: `main.py`, `routers/tasks.py`, `ui-kit/src/data/*`, `Chat.jsx`, `Today.jsx`, `Wheel.jsx`).
+
 ## 1. Хто і що
 
 | | |
