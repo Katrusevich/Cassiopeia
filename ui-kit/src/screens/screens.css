@@ -172,4 +172,35 @@
   .app__main {
     padding-top: var(--space-7);
   }
+
+  /* Планшет і desktop: нижнє меню стає «капсулою» — вузьким, по центру, над краєм екрана,
+     а не смугою на всю ширину монітора. На телефоні лишається звичайне нижнє меню. */
+  .app__nav {
+    left: 50%;
+    right: auto;
+    bottom: var(--space-4);
+    width: min(560px, calc(100% - 2 * var(--space-4)));
+    transform: translateX(-50%);
+  }
+  .app__nav .cs-nav {
+    padding: var(--space-1);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-md);
+  }
+  .app__nav .cs-nav__item {
+    border-top: 0;
+    border-radius: var(--radius-pill);
+  }
+  .app__nav .cs-nav__item[aria-current='page'] {
+    background: var(--color-accent-soft);
+  }
+
+  /* поле чату й тости піднімаємо над капсулою (вона тепер на відступі від низу) */
+  .chat__composer {
+    bottom: calc(var(--nav-height) + var(--space-4) + var(--space-2));
+  }
+  .app__toast {
+    bottom: calc(var(--nav-height) + var(--space-4) * 2);
+  }
 }

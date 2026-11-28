@@ -487,3 +487,19 @@ textarea.cs-field__control {
   border-color: var(--color-error);
   background: color-mix(in srgb, var(--color-error) 25%, transparent);
 }
+
+/* ---------- Сенсорні екрани: цілі натискання ≥ 44 px ---------- */
+@media (pointer: coarse) {
+  .cs-btn--sm {
+    min-height: 44px;
+  }
+  /* галочка лишається 26 px на вигляд, а зона дотику — 44 × 44 */
+  .cs-task__check {
+    position: relative;
+  }
+  .cs-task__check::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
+}
