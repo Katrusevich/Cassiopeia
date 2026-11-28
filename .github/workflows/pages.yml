@@ -29,7 +29,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: ui-kit/package-lock.json
-      - run: npm ci
+      # npm install, а не npm ci: lock-файл створено на Windows, і npm ci на Linux
+      # вимагає в ньому пакети для інших систем (@emnapi/*), яких там немає
+      - run: npm install --no-audit --no-fund
       # відносні шляхи (./), бо сайт живе в підпапці /Cassiopeia/
       - run: npm run build -- --base ./
       - uses: actions/upload-pages-artifact@v5

@@ -5,7 +5,8 @@
 FROM node:24-slim AS ui
 WORKDIR /ui
 COPY ui-kit/package.json ui-kit/package-lock.json ./
-RUN npm ci
+# npm install, а не npm ci: lock-файл з Windows неповний для Linux (див. .github/workflows/pages.yml)
+RUN npm install --no-audit --no-fund
 COPY ui-kit/ ./
 RUN npm run build:server
 
