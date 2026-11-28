@@ -23,6 +23,7 @@ function toTask(t, date, done) {
     category: 'Personal',
     priority: t.is_top_task ? 1 : PRIORITY[t.priority] ?? 2,
     status: done ? 'done' : 'todo',
+    note: t.reschedule_reason || null, // причина переносу, напр. "Moved from 28 Nov: not done"
   };
 }
 
@@ -40,8 +41,11 @@ export async function fetchTasks(today) {
 /** Оцінки Колеса балансу (8 сфер, 1–9). Змінюються лише через чат-агента. */
 export async function fetchWheel() {
   const d = await getJson('/wheel', { cache: 'no-store' });
-  return d.categories.map((c) => ({ label: c.category, value: c.score }));
+  return d.categories.map((c) => ({ label: c.category, value: c.score, plan: c.plan }));
 }
+
+/** Поради ШІ за колесом і планом: { text }. */
+export const fetchInsights = () => getJson('/wheel/insights', { method: 'POST' });
 
 export async function fetchHistory() {
   const d = await getJson('/chat/history');

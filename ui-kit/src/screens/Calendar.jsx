@@ -1,5 +1,6 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Card, TaskItem } from '../components/index.js';
+import { Badge, Button, Card, TaskItem } from '../components/index.js';
 import { addDays, fmt, fromISO, toISO } from '../data/dates.js';
 import { useApp } from '../data/store.jsx';
 
@@ -45,12 +46,20 @@ export function Week() {
   );
 }
 
-/** Month: сітка поточного місяця; тап по дню показує його завдання (екран Day). */
-export function Month() {
+/** Month: сітка місяця (за замовчуванням поточного, або params.month з Year); ‹ › гортають місяці. */
+export function Month({ params = {} }) {
   const { tasks, today } = useApp();
-  const [selected, setSelected] = useState(today);
-  const first = fromISO(today);
-  first.setDate(1);
+  const now = fromISO(today);
+  const [first, setFirst] = useState(() => new Date(params.year ?? now.getFullYear(), params.month ?? now.getMonth(), 1));
+  // у поточному місяці виділено сьогодні, в інших — 1-ше число
+  const pickDay = (d) => (toISO(d).slice(0, 7) === today.slice(0, 7) ? today : toISO(d));
+  const [selected, setSelected] = useState(() => pickDay(first));
+  const shift = (n) => {
+    const next = new Date(first.getFullYear(), first.getMonth() + n, 1);
+    setFirst(next);
+    setSelected(pickDay(next));
+  };
+  const firstISO = toISO(first);
   const offset = (first.getDay() + 6) % 7; // тиждень починається з понеділка
   const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const cells = [...Array(offset).fill(null), ...Array.from({ length: days }, (_, i) => {
@@ -62,8 +71,12 @@ export function Month() {
     <div className="stack stack--lg">
       <header className="screen-head">
         <div>
-          <p className="t-eyebrow">{fmt(today, { year: 'numeric' })}</p>
-          <h1 className="t-h1">{fmt(today, { month: 'long' })}</h1>
+          <p className="t-eyebrow">{fmt(firstISO, { year: 'numeric' })}</p>
+          <h1 className="t-h1">{fmt(firstISO, { month: 'long' })}</h1>
+        </div>
+        <div className="month-nav">
+          <Button variant="ghost" icon={ChevronLeft} aria-label="Previous month" onClick={() => shift(-1)} />
+          <Button variant="ghost" icon={ChevronRight} aria-label="Next month" onClick={() => shift(1)} />
         </div>
       </header>
       <Card>
@@ -114,8 +127,8 @@ export function Year({ navigate }) {
           const count = tasks.filter((t) => fromISO(t.date).getFullYear() === year && fromISO(t.date).getMonth() === m).length;
           const current = fromISO(today).getMonth() === m;
           return (
-            <Card key={m} interactive variant={current ? 'accent' : 'default'} onClick={() => navigate('month')} role="button" tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter') navigate('month'); }}>
+            <Card key={m} interactive variant={current ? 'accent' : 'default'} onClick={() => navigate('month', { year, month: m })} role="button" tabIndex={0}
+              onKeyDown={(e) => { if (e.key === 'Enter') navigate('month', { year, month: m }); }}>
               <p className="t-h3">{new Date(year, m, 1).toLocaleDateString('en-GB', { month: 'long' })}</p>
               <p className="t-caption">{count ? `${count} task${count === 1 ? '' : 's'}` : 'No tasks'}</p>
             </Card>

@@ -349,6 +349,7 @@ textarea.cs-field__control {
   border-radius: var(--radius-md);
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
+  white-space: pre-line; /* переноси рядків у тексті (списки "1. … 2. …") */
 }
 .cs-msg--user .cs-msg__bubble {
   background: var(--color-primary);
@@ -447,4 +448,42 @@ textarea.cs-field__control {
 .cs-wheel__label {
   fill: var(--color-text);
   font: var(--fw-bold) 11px var(--font-body);
+}
+/* Другий шар: план (змінюється від задач) — такий самий, як оцінка, але бордовий і під нею */
+.cs-wheel__plan {
+  fill: var(--color-error);
+  fill-opacity: 0.25;
+  stroke: var(--color-error);
+  stroke-width: 2;
+}
+.cs-wheel__plan-dot {
+  fill: var(--color-error);
+}
+.cs-wheel-wrap {
+  margin: 0;
+}
+.cs-wheel-legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  font-size: var(--fs-caption);
+  color: var(--color-text);
+}
+.cs-wheel-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* Зразки легенди — як самі шари: напівпрозора заливка + контур */
+.cs-wheel-legend__swatch {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-secondary);
+  background: color-mix(in srgb, var(--color-secondary) 25%, transparent);
+}
+.cs-wheel-legend__swatch--plan {
+  border-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 25%, transparent);
 }

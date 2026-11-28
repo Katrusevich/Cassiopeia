@@ -31,6 +31,9 @@ with SessionLocal() as db:
              is_today=True, status=Status.today),
         Task(raw_input="c", title="Dentist appointment", priority=Priority.medium, estimated_time=60,
              deadline=today + timedelta(days=2), is_today=False, status=Status.inbox),
+        # невиконана вчорашня: при відкритті Today має перейти на сьогодні з причиною
+        Task(raw_input="d", title="Call the bank", priority=Priority.low, estimated_time=15,
+             deadline=today - timedelta(days=1), is_today=False, status=Status.inbox),
     ])
     db.commit()
 

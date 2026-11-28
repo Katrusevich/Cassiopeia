@@ -153,6 +153,11 @@
   background: var(--color-accent);
 }
 
+.month-nav {
+  display: flex;
+  gap: var(--space-1);
+}
+
 /* Year */
 .year {
   display: grid;

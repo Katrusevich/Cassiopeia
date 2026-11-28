@@ -22,6 +22,12 @@ const NAV_OF = { vision: 'wheel', tracker: 'wheel' };
 
 function Shell({ initialScreen, syncHash }) {
   const [screen, setScreen] = useState(initialScreen);
+  // params — додаткові дані для екрана, напр. { month: 2 } з Year у Month
+  const [params, setParams] = useState({});
+  const navigate = (next, nextParams = {}) => {
+    setScreen(next);
+    setParams(nextParams);
+  };
   const { toast, pauseToast, resumeToast } = useApp();
   const Screen = SCREENS[screen];
   const mainRef = useRef(null);
@@ -29,7 +35,8 @@ function Shell({ initialScreen, syncHash }) {
 
   useEffect(() => {
     if (syncHash) window.location.hash = screen;
-    window.scrollTo?.(0, 0);
+    // Chat сам прокручується до кінця переписки; решта екранів — на початок
+    if (screen !== 'chat') window.scrollTo?.(0, 0);
     // Після зміни екрана фокус на його <h1>: клавіатура й скрінрідер «переходять» разом з екраном.
     if (first.current) {
       first.current = false;
@@ -45,7 +52,7 @@ function Shell({ initialScreen, syncHash }) {
   return (
     <div className="app">
       <main className="app__main" ref={mainRef}>
-        <Screen navigate={setScreen} />
+        <Screen key={`${screen}-${params.month ?? ''}`} navigate={navigate} params={params} />
       </main>
       {toast && (
         <div className="app__toast" onMouseEnter={pauseToast} onMouseLeave={resumeToast} onFocus={pauseToast} onBlur={resumeToast}>
@@ -55,7 +62,7 @@ function Shell({ initialScreen, syncHash }) {
         </div>
       )}
       <div className="app__nav">
-        <NavBar items={NAV} activeId={NAV_OF[screen] || screen} onChange={setScreen} />
+        <NavBar items={NAV} activeId={NAV_OF[screen] || screen} onChange={(id) => navigate(id)} />
       </div>
     </div>
   );

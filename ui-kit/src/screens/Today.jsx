@@ -5,7 +5,8 @@ import { fmt } from '../data/dates.js';
 import { useApp } from '../data/store.jsx';
 
 const byPriority = (a, b) => a.priority - b.priority || (a.time || '99').localeCompare(b.time || '99');
-const meta = (t) => `${t.category} · ${t.duration} min`;
+// причину переносу показуємо лише в невиконаних задачах
+const meta = (t) => `${t.category} · ${t.duration} min${t.note && t.status !== 'done' ? ` · ${t.note}` : ''}`;
 
 export function Today({ navigate }) {
   const { tasks, today, live, toggleTask, forwardTask, addQuickTask, resetDemo, showToast } = useApp();

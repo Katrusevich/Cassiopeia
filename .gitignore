@@ -5,3 +5,9 @@ __pycache__/
 planner.db
 # Звіт ПЗ2: проміжні файли збірки
 report/build/
+# Робочі нотатки: лише локально (на GitHub — README і ui-kit/HOW-TO-CHANGE.md)
+PROJECT-CONTEXT.md
+RUN-AND-TEST.md
+NOTE-variant-V.md
+# Налаштування PyCharm
+.idea/

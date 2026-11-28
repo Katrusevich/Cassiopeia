@@ -13,11 +13,11 @@ export function Chat({ navigate }) {
   const [text, setText] = useState('');
   const [thinking, setThinking] = useState(false);
   const timer = useRef();
-  const endRef = useRef();
 
   useEffect(() => () => clearTimeout(timer.current), []);
+  // до самого низу сторінки: поле вводу й меню «липкі», тож останнє повідомлення має бути над ними
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end' });
+    window.scrollTo?.(0, document.documentElement.scrollHeight);
   }, [messages, proposal, thinking]);
 
   const say = (message) => dispatch({ type: 'chat', message: { id: `${Date.now()}-${Math.random()}`, role: 'assistant', ...message } });
@@ -95,11 +95,16 @@ export function Chat({ navigate }) {
       </header>
 
       <div className="chat__log" aria-live="polite">
-        {messages.map((m) => (
-          <ChatMessage key={m.id} role={m.role}>
-            {m.text}
-          </ChatMessage>
-        ))}
+        {messages.flatMap((m) =>
+          // відповідь агента, розділену порожніми рядками, показуємо кількома бульбашками
+          (m.role === 'assistant' ? m.text.split(/\n\s*\n/) : [m.text])
+            .filter((part) => part.trim())
+            .map((part, i) => (
+              <ChatMessage key={`${m.id}-${i}`} role={m.role}>
+                {part.trim()}
+              </ChatMessage>
+            )),
+        )}
         {thinking && <ChatMessage typing />}
 
         {!thinking && last?.quickReplies?.length > 0 && (
@@ -138,7 +143,6 @@ export function Chat({ navigate }) {
             </div>
           </Card>
         )}
-        <div ref={endRef} />
       </div>
 
       <form className="chat__composer" onSubmit={send}>
