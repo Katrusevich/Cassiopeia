@@ -1,5 +1,5 @@
 """
-Схема БД (одна таблиця `tasks`, як описано в PRD, розділ 5)
+Схема БД: 4 таблиці (tasks, wheel_scores, vision_mission, chat_messages)
 + engine/сесія для SQLite.
 """
 
@@ -130,8 +130,9 @@ class ChatMessage(Base):
         Integer, primary_key=True, autoincrement=True)
     role: Mapped[str] = mapped_column(String(20))  # "user" | "model"
     content: Mapped[str] = mapped_column(Text)
+    # локальний час сервера (не UTC): за ним фільтруємо "сьогодні" і "останні 7 днів"
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, server_default=func.now())
+        DateTime, default=datetime.now, server_default=func.now())
 
 
 # --- engine / session ---------------------------------------------------

@@ -1,14 +1,15 @@
-import { MessageCircle, Plus } from 'lucide-react';
+import { MessageCircle, Plus, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, Card, Field, ProgressBar, TaskItem } from '../components/index.js';
 import { fmt } from '../data/dates.js';
 import { useApp } from '../data/store.jsx';
 
 const byPriority = (a, b) => a.priority - b.priority || (a.time || '99').localeCompare(b.time || '99');
-const meta = (t) => `${t.category} · ${t.duration} min`;
+// причину переносу показуємо лише в невиконаних задачах
+const meta = (t) => `${t.category} · ${t.duration} min${t.note && t.status !== 'done' ? ` · ${t.note}` : ''}`;
 
 export function Today({ navigate }) {
-  const { tasks, today, dispatch, showToast } = useApp();
+  const { tasks, today, live, toggleTask, forwardTask, addQuickTask, resetDemo, showToast } = useApp();
   const [title, setTitle] = useState('');
   const todays = tasks.filter((t) => t.date === today);
   const open = todays.filter((t) => t.status !== 'done').sort(byPriority);
@@ -16,15 +17,10 @@ export function Today({ navigate }) {
   const rest = [...open.slice(3), ...todays.filter((t) => t.status === 'done')];
   const doneCount = todays.filter((t) => t.status === 'done').length;
 
-  const forward = (t) => {
-    dispatch({ type: 'forward', id: t.id });
-    showToast({ text: `“${t.title}” pushed to the next slot`, action: 'Undo', onAction: () => dispatch({ type: 'undo', id: t.id }) });
-  };
-
   const quickAdd = (e) => {
     e.preventDefault();
     if (!title.trim()) return;
-    dispatch({ type: 'add', tasks: [{ id: Date.now(), title: title.trim(), date: today, time: null, duration: 30, category: 'Personal', priority: 3, status: 'todo' }] });
+    addQuickTask(title.trim());
     setTitle('');
   };
 
@@ -36,8 +32,8 @@ export function Today({ navigate }) {
       meta={isTop ? `Top 3 · ${meta(t)}` : meta(t)}
       time={t.time}
       status={t.status}
-      onToggle={() => dispatch({ type: 'toggle', id: t.id })}
-      onForward={() => forward(t)}
+      onToggle={() => toggleTask(t.id)}
+      onForward={() => forwardTask(t)}
     />
   );
 
@@ -89,11 +85,26 @@ export function Today({ navigate }) {
       )}
 
       <form className="quick-add" onSubmit={quickAdd}>
-        <Field aria-label="Quick add" placeholder="Quick add a task…" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Field label="Quick add a task" placeholder="Quick add a task…" value={title} onChange={(e) => setTitle(e.target.value)} />
         <Button type="submit" icon={Plus} disabled={!title.trim()}>
           Add
         </Button>
       </form>
+
+      {!live && (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={RotateCcw}
+          onClick={() => {
+            if (!window.confirm('Reset the demo? Your tasks, chat and vision will return to the sample data.')) return;
+            resetDemo();
+            showToast({ text: 'Demo reset to sample data' });
+          }}
+        >
+          Reset demo
+        </Button>
+      )}
     </div>
   );
 }

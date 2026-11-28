@@ -1,7 +1,8 @@
 import { ArrowLeft, Compass, LineChart, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, BalanceWheel, Button, Card, Field, ProgressBar } from '../components/index.js';
-import { trackerRows, WHEEL_MAX, wheelActions, wheelData } from '../data/mock.js';
+import * as api from '../data/api.js';
+import { demoInsights, trackerRows, WHEEL_MAX, wheelActions, wheelData } from '../data/mock.js';
 import { useApp } from '../data/store.jsx';
 
 const Back = ({ navigate }) => (
@@ -11,8 +12,26 @@ const Back = ({ navigate }) => (
 );
 
 export function Wheel({ navigate }) {
-  const [insights, setInsights] = useState(false);
-  const weakest = [...wheelData].sort((a, b) => a.value - b.value).slice(0, 3);
+  const { live } = useApp();
+  // insights: null — сховано; { loading } — чекаємо ШІ; { text } — відповідь
+  const [insights, setInsights] = useState(null);
+  const [data, setData] = useState(wheelData);
+  const toggleInsights = async () => {
+    if (insights) return setInsights(null);
+    if (!live) return setInsights({ text: demoInsights });
+    setInsights({ loading: true });
+    try {
+      const r = await api.fetchInsights();
+      setInsights({ text: r.text });
+    } catch {
+      setInsights({ text: 'The AI is not available right now. Try again in a minute.' });
+    }
+  };
+  // Живий режим: оцінки з бази (їх змінює агент у чаті), інакше демо-дані
+  useEffect(() => {
+    if (live) api.fetchWheel().then(setData).catch(() => {});
+  }, [live]);
+  const weakest = [...data].sort((a, b) => a.value - b.value).slice(0, 3);
   return (
     <div className="stack stack--lg">
       <header className="screen-head">
@@ -23,7 +42,7 @@ export function Wheel({ navigate }) {
       </header>
 
       <Card variant="elevated">
-        <BalanceWheel data={wheelData} max={WHEEL_MAX} />
+        <BalanceWheel data={data} max={WHEEL_MAX} />
         <p className="t-small t-muted" style={{ textAlign: 'center' }}>
           {weakest[0].label} and {weakest[1].label} need attention this week.
         </p>
@@ -46,16 +65,15 @@ export function Wheel({ navigate }) {
 
       {insights && (
         <Card variant="accent" title="AI insights">
-          <p className="t-small">
-            Most of your tasks this week are work-related. Moving one task to tomorrow frees an evening for{' '}
-            {weakest[0].label.toLowerCase()}, which is your weakest area right now.
+          <p className="t-small" style={{ whiteSpace: 'pre-line' }} aria-live="polite">
+            {insights.loading ? 'Analysing your wheel and plan…' : insights.text}
           </p>
         </Card>
       )}
 
       <div className="stack">
-        <Button block icon={Sparkles} onClick={() => setInsights((v) => !v)}>
-          {insights ? 'Hide' : 'AI insights & recommendations'}
+        <Button block icon={Sparkles} onClick={toggleInsights} disabled={insights?.loading}>
+          {insights && !insights.loading ? 'Hide' : 'AI insights & recommendations'}
         </Button>
         <Button block variant="outline" icon={Compass} onClick={() => navigate('vision')}>
           Vision &amp; Mission

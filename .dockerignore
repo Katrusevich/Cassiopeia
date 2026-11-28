@@ -1,0 +1,13 @@
+# Не потрапляє в образ Render: секрети, локальна база, середовища й збірки
+.env
+*.db
+.venv/
+__pycache__/
+*.pyc
+.git/
+.github/
+.idea/
+report/
+ui-kit/node_modules/
+ui-kit/dist/
+ui-kit/storybook-static/

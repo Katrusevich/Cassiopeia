@@ -19,16 +19,20 @@ export const seedTasks = (today) => [
 // Вісім сфер і шкала 1–9 — як у PRD та в основному застосунку (core/config.py → wheel_categories).
 export const WHEEL_MAX = 9;
 
+// value — оцінка користувача (зелений шар); plan — години в плані, 1 год = 1 поділка (бордовий шар, демо-значення)
 export const wheelData = [
-  { label: 'Health', value: 4 },
-  { label: 'Relationships', value: 7 },
-  { label: 'Environment', value: 6 },
-  { label: 'Career & Purpose', value: 8 },
-  { label: 'Finances', value: 6 },
-  { label: 'Personal Growth', value: 5 },
-  { label: 'Fun & Recreation', value: 3 },
-  { label: 'Spirituality', value: 5 },
+  { label: 'Health', value: 4, plan: 3.5 },
+  { label: 'Relationships', value: 7, plan: 1 },
+  { label: 'Environment', value: 6, plan: 0 },
+  { label: 'Career & Purpose', value: 8, plan: 9 },
+  { label: 'Finances', value: 6, plan: 2.5 },
+  { label: 'Personal Growth', value: 5, plan: 1 },
+  { label: 'Fun & Recreation', value: 3, plan: 0 },
+  { label: 'Spirituality', value: 5, plan: 0 },
 ];
+
+export const demoInsights =
+  '1. Career & Purpose takes most of your planned time — move one work task to free an evening.\n2. Fun & Recreation is your lowest rating and has no time in the plan: book 30 minutes for something you enjoy.\n3. Health is low too — a short walk after lunch is an easy start.';
 
 // Підказки дій — ті самі, що в CATEGORY_META основного застосунку (static/js/app.js).
 export const wheelActions = {

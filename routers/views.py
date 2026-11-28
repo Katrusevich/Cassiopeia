@@ -8,10 +8,12 @@
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from models.database import Task, get_db
+from services.today import forward_overdue, today_filter
 
 router = APIRouter()
 
@@ -32,25 +34,9 @@ def _serialize_task(t: Task) -> dict:
     }
 
 
-def _auto_forward_overdue(db: Session) -> None:
-    """Missed-deadline tasks are pulled back into today so they aren't lost."""
-    today = date.today()
-    overdue = db.query(Task).filter(
-        Task.is_today.is_(True),
-        Task.completed.is_(False),
-        Task.deadline.isnot(None),
-        Task.deadline < today,
-    ).all()
-    for t in overdue:
-        t.deadline = today
-        t.reschedule_reason = "Auto-forwarded: missed deadline"
-    if overdue:
-        db.commit()
-
-
 def _collect_today(db: Session) -> dict:
-    _auto_forward_overdue(db)
-    today_tasks = db.query(Task).filter(Task.is_today.is_(True)).all()
+    forward_overdue(db)
+    today_tasks = db.query(Task).filter(today_filter(date.today())).all()
 
     top_tasks = [
         t for t in today_tasks if t.is_top_task and not t.completed]
@@ -74,8 +60,14 @@ def _collect_today(db: Session) -> dict:
 
 
 @router.get("/")
+def root_redirect():
+    """Головна адреса веде в новий інтерфейс (React, ui-kit)."""
+    return RedirectResponse(url="/app/")
+
+
+@router.get("/old")
 def read_root(request: Request, db: Session = Depends(get_db)):
-    """Головна (і єдина) сторінка нашого застосунку."""
+    """Старий інтерфейс (Jinja): екран Today. Лишається до переносу Vision і Tracker у новий UI."""
     ctx = _collect_today(db)
 
     return templates.TemplateResponse(

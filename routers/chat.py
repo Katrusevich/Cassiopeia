@@ -1,7 +1,9 @@
 """
 POST /chat          — надіслати повідомлення агенту, отримати відповідь
-GET  /chat/history   — вся історія (для рендеру сторінки чату при завантаженні)
+GET  /chat/history   — сьогоднішня розмова (для рендеру сторінки чату при завантаженні)
 """
+
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException
 from sqlalchemy.orm import Session
@@ -29,8 +31,14 @@ def send_message(message: str = Form(...), db: Session = Depends(get_db)):
 
 @router.get("/chat/history")
 def get_history(db: Session = Depends(get_db)):
-    messages = db.query(ChatMessage).order_by(
-        ChatMessage.created_at.asc()).all()
+    # на екрані — лише сьогоднішня розмова; агент пам'ятає більше (див. gemini_agent.chat)
+    start_of_today = datetime.combine(date.today(), datetime.min.time())
+    messages = (
+        db.query(ChatMessage)
+        .filter(ChatMessage.created_at >= start_of_today)
+        .order_by(ChatMessage.id.asc())
+        .all()
+    )
     return {
         "messages": [
             {"role": m.role, "content": m.content} for m in messages

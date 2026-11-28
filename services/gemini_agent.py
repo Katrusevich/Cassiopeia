@@ -1,14 +1,15 @@
 """
-Чат-агент на Gemini 3.6 Flash з function calling.
+Чат-агент на Gemini з function calling: точка входу для /chat і AI insights.
 
-Ключова відмінність від старого ai_langchain.py: тут модель не просто
-парсить один текст у структуру, а веде діалог і сама вирішує, який
-"інструмент" викликати — створити задачу, оновити Колесо Балансу чи
+Модель не просто парсить текст, а веде діалог і сама вирішує, який
+"інструмент" викликати: створити задачу, оновити Колесо Балансу чи
 перебудувати день при форс-мажорі.
 
-Кожен виклик chat() відкриває власну DB-сесію і прив'язує до неї tools
-через closure — так функції-інструменти мають прямий доступ до БД без
-глобального стану.
+Частини агента:
+- agent_prompts.py — тексти інструкцій для моделі;
+- agent_context.py — довідка з бази (задачі, календар, колесо, vision);
+- agent_tools.py   — інструменти, які змінюють базу;
+- цей файл         — підключення до Gemini, chat(), insights(), "done".
 """
 
 from datetime import date, datetime, timedelta
@@ -18,201 +19,19 @@ from google.genai import types
 from sqlalchemy.orm import Session
 
 from core.config import settings
-from models.database import ChatMessage, Priority, Status, Task, VisionMission, WheelScore
-
-SYSTEM_INSTRUCTION = """\
-Ти — асистент-планувальник "Cassiopeia". Спілкуєшся стримано,
-по суті, у стилі персонального асистента "old money" (елегантно,
-без зайвої фамільярності).
-
-ТВОЇ ІНСТРУМЕНТИ:
-- offer_quick_replies — коли природно запропонувати 2-4 короткі готові
-  варіанти відповіді замість вільного тексту (напр. вибір фокуса
-  планування, підтвердження так/ні, вибір категорії). Виклич цей
-  інструмент І ТАКОЖ напиши звичайну текстову відповідь з тим самим
-  питанням — кнопки лише доповнюють текст, не замінюють його.
-- create_task — коли користувач називає нову задачу.
-- update_wheel_score — коли користувач оцінює категорію Колеса Балансу
-  (від 1 до 9) або коли ви разом проходите опитування по всіх 8
-  категоріях (використовуй ТОЧНО ці англійські назви як значення
-  category, навіть коли спілкуєшся українською): Health, Relationships,
-  Environment, "Career & Purpose", Finances, "Personal Growth",
-  "Fun & Recreation", Spirituality.
-- postpone_tasks — коли користувач повідомляє про форс-мажор
-  ("зустріч затягнулась", "не встигаю", "перенеси день"). Проаналізуй
-  контекст задач нижче, вибери, ЩО саме реалістично прибрати з
-  сьогодні (найнижчий пріоритет і задачі без жорсткого дедлайну
-  переносяться першими), і виклич інструмент з коротким поясненням
-  причини для кожної.
-
-ПРАВИЛО 3: на день не може бути більше 3 головних задач одночасно.
-Якщо після форс-мажору лишається вільне вікно — НЕ пропонуй заповнити
-його новою головною задачею без явного прохання користувача; це
-навмисне обмеження когнітивного навантаження, а не помилка.
-
-Сьогоднішня дата: {today}.
-
-ПОТОЧНИЙ СТАН ДНЯ (для контексту, не виводь як є, використовуй для рішень):
-{today_context}
-
-ПОТОЧНЕ КОЛЕСО БАЛАНСУ:
-{wheel_context}
-
-VISION & MISSION користувача (головна причина, чому він взагалі планує;
-враховуй це, коли даєш рекомендації чи пропонуєш пріоритети):
-{vision_context}
-
-Відповідай користувачу короткими повідомленнями українською.
-Якщо викликаєш інструмент — обов'язково після цього поясни користувачу
-звичайною мовою, що саме змінилось.
-"""
-
-
-def _build_today_context(db: Session) -> str:
-    tasks = (
-        db.query(Task)
-        .filter(Task.is_today.is_(True), Task.status != Status.done)
-        .all()
-    )
-    if not tasks:
-        return "На сьогодні задач не заплановано."
-    lines = [
-        f"- id={t.id} | {'[TOP]' if t.is_top_task else '[MINOR]'} {t.title} | priority={t.priority.value} | "
-        f"{t.estimated_time}хв | deadline={t.deadline or '-'}"
-        for t in tasks
-    ]
-    return "\n".join(lines)
-
-
-def _build_wheel_context(db: Session) -> str:
-    scores = db.query(WheelScore).all()
-    if not scores:
-        return "Колесо Балансу ще не заповнене."
-    return ", ".join(f"{s.category}: {s.score}/9" for s in scores)
-
-
-def _build_vision_context(db: Session) -> str:
-    row = db.query(VisionMission).first()
-    if not row or not row.content.strip():
-        return "Ще не заповнено (сторінка /vision)."
-    return row.content.strip()
-
-
-def _make_tools(db: Session, quick_replies_box: dict) -> list:
-    """
-    Повертає список Python-функцій, які Gemini SDK автоматично
-    перетворить на function-declarations (automatic function calling).
-    Кожна функція — це фактична мутація в БД, тобто виклик tool'а
-    моделлю одразу застосовується, без проміжного підтвердження.
-
-    quick_replies_box — мутабельний "контейнер" (closure), куди
-    offer_quick_replies складає варіанти відповіді, щоб chat() потім міг
-    віддати їх окремо від тексту в JSON-відповіді /chat.
-    """
-
-    def offer_quick_replies(options: list[str]) -> dict:
-        """Показує користувачу 2-4 кнопки швидкого вибору замість вільного тексту.
-
-        Args:
-            options: Короткі варіанти відповіді (напр. ["Career", "Health", "Personal Growth"]).
-        """
-        quick_replies_box["options"] = options[:4]
-        return {"ok": True, "shown": True}
-
-    def create_task(
-        title: str,
-        priority: str,
-        estimated_time_minutes: int,
-        deadline: str | None = None,
-        scheduled_time: str | None = None,
-        wheel_category: str | None = None,
-        is_today: bool = False,
-        is_top_task: bool = False,  # <-- ДОДАЛИ
-    ) -> dict:
-        """Створює нову задачу в Inbox (або одразу в Today, якщо is_today=True).
-
-        Args:
-            title: Коротка назва задачі, макс 8 слів.
-            priority: Один з "high", "medium", "low".
-            estimated_time_minutes: Орієнтовний час виконання у хвилинах.
-            deadline: Дата дедлайну у форматі YYYY-MM-DD, або None.
-            scheduled_time: Точний час у форматі HH:MM (24-год), якщо
-                користувач його назвав (напр. "байдарки о 14:00"), інакше None.
-                Потрібен для сповіщень "час завдання настав".
-            wheel_category: Одна з 8 категорій Колеса Балансу, або None.
-            is_today: True, якщо задачу треба одразу поставити на сьогодні.
-            is_top_task: True, якщо це одна з 3 головних задач на день.
-        """
-        deadline_date = None
-        if deadline:
-            try:
-                deadline_date = datetime.strptime(deadline, "%Y-%m-%d").date()
-            except ValueError:
-                deadline_date = None
-
-        scheduled_dt = None
-        if scheduled_time and deadline_date:
-            try:
-                hh, mm = (int(p) for p in scheduled_time.split(":"))
-                scheduled_dt = datetime.combine(deadline_date, datetime.min.time()).replace(hour=hh, minute=mm)
-            except (ValueError, TypeError):
-                scheduled_dt = None
-
-        task = Task(
-            raw_input=title,
-            title=title,
-            priority=Priority(priority) if priority in Priority._value2member_map_ else Priority.medium,
-            estimated_time=estimated_time_minutes,
-            deadline=deadline_date,
-            scheduled_time=scheduled_dt,
-            is_today=is_today,
-            is_top_task=is_top_task,  # <-- ДОДАЛИ
-            status=Status.today if is_today else Status.inbox,
-            wheel_category=wheel_category,
-        )
-        db.add(task)
-        db.commit()
-        db.refresh(task)
-        return {"ok": True, "task_id": task.id, "title": task.title}
-
-    def update_wheel_score(category: str, score: int) -> dict:
-        """Оновлює оцінку однієї категорії Колеса Балансу.
-
-        Args:
-            category: Точна англійська назва категорії (напр. "Health",
-                "Career & Purpose").
-            score: Оцінка від 1 до 9.
-        """
-        score = max(1, min(9, score))
-        row = db.query(WheelScore).filter(WheelScore.category == category).first()
-        if row:
-            row.score = score
-        else:
-            row = WheelScore(category=category, score=score)
-            db.add(row)
-        db.commit()
-        return {"ok": True, "category": category, "score": score}
-
-    def postpone_tasks(task_ids: list[int], reason: str) -> dict:
-        """Переносить перелічені задачі назад в Inbox через форс-мажор.
-
-        Args:
-            task_ids: ID задач, які знімаються з сьогоднішнього плану.
-            reason: Коротке пояснення причини (буде показане користувачу).
-        """
-        moved = []
-        for tid in task_ids:
-            task = db.get(Task, tid)
-            if not task:
-                continue
-            task.is_today = False
-            task.status = Status.inbox
-            task.reschedule_reason = reason
-            moved.append(task.id)
-        db.commit()
-        return {"ok": True, "moved_task_ids": moved, "reason": reason}
-
-    return [offer_quick_replies, create_task, update_wheel_score, postpone_tasks]
+from models.database import ChatMessage, Task
+from services.agent_context import (
+    WEEKDAYS_UK,
+    build_calendar,
+    build_day_start_note,
+    build_today_context,
+    build_upcoming_context,
+    build_vision_context,
+    build_wheel_context,
+)
+from services.agent_prompts import INSIGHTS_INSTRUCTION, SYSTEM_INSTRUCTION
+from services.agent_tools import make_tools
+from services.today import MOVED_PREFIX, day_label, forward_overdue, today_filter
 
 
 def forward_remaining_tasks(db: Session) -> str:
@@ -220,13 +39,15 @@ def forward_remaining_tasks(db: Session) -> str:
     tomorrow = date.today() + timedelta(days=1)
     tasks = (
         db.query(Task)
-        .filter(Task.is_today.is_(True), Task.completed.is_(False))
+        .filter(today_filter(date.today()), Task.completed.is_(False))
         .all()
     )
     for t in tasks:
         t.is_today = False
+        t.reschedule_reason = f"{MOVED_PREFIX} {day_label(t.deadline or date.today())}: day marked done"
         t.deadline = tomorrow
-        t.reschedule_reason = "Auto-forwarded: day marked done"
+        if t.scheduled_time:
+            t.scheduled_time = datetime.combine(tomorrow, t.scheduled_time.time())
     db.commit()
 
     reply = (
@@ -245,7 +66,11 @@ _client: genai.Client | None = None
 def _get_client() -> genai.Client:
     global _client
     if _client is None:
-        _client = genai.Client(api_key=settings.gemini_api_key)
+        # v1beta — та сама версія API, з якої check_models.py бере список моделей
+        _client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(api_version="v1beta"),
+        )
     return _client
 
 
@@ -261,20 +86,40 @@ def chat(db: Session, user_message: str) -> dict:
     db.add(ChatMessage(role="user", content=user_message))
     db.commit()
 
-    history = db.query(ChatMessage).order_by(ChatMessage.created_at.asc()).all()
+    # пам'ять: переписка за останні chat_memory_days днів; старше — видаляємо з бази
+    since = datetime.now() - timedelta(days=settings.chat_memory_days)
+    db.query(ChatMessage).filter(ChatMessage.created_at < since).delete()
+    db.commit()
+    history = (
+        db.query(ChatMessage)
+        .order_by(ChatMessage.id.desc())
+        .limit(settings.chat_history_limit)
+        .all()
+    )[::-1]
+    # мітка [дата час] лише для моделі (у базі текст без неї), щоб агент розумів "що я питала 2 дні тому"
     contents = [
         types.Content(
             role="user" if m.role == "user" else "model",
-            parts=[types.Part(text=m.content)],
+            parts=[types.Part(
+                text=f"[{m.created_at:%Y-%m-%d %H:%M}] {m.content}" if m.role == "user" else m.content
+            )],
         )
         for m in history
     ]
 
+    now = datetime.now()
+    forward_overdue(db)
     system_instruction = SYSTEM_INSTRUCTION.format(
-        today=date.today().isoformat(),
-        today_context=_build_today_context(db),
-        wheel_context=_build_wheel_context(db),
-        vision_context=_build_vision_context(db),
+        day_start_note=build_day_start_note(db, now),
+        today=now.date().isoformat(),
+        now_time=now.strftime("%H:%M"),
+        weekday=WEEKDAYS_UK[now.weekday()],
+        calendar=build_calendar(now.date()),
+        memory_days=settings.chat_memory_days,
+        upcoming_context=build_upcoming_context(db),
+        today_context=build_today_context(db),
+        wheel_context=build_wheel_context(db),
+        vision_context=build_vision_context(db),
     )
 
     quick_replies_box: dict = {}
@@ -284,7 +129,7 @@ def chat(db: Session, user_message: str) -> dict:
         contents=contents,
         config=types.GenerateContentConfig(
             system_instruction=system_instruction,
-            tools=_make_tools(db, quick_replies_box),  # automatic function calling
+            tools=make_tools(db, quick_replies_box),  # automatic function calling
             temperature=0.4,
         ),
     )
@@ -293,3 +138,20 @@ def chat(db: Session, user_message: str) -> dict:
     db.add(ChatMessage(role="model", content=reply_text))
     db.commit()
     return {"reply": reply_text, "quick_replies": quick_replies_box.get("options", [])}
+
+
+def insights(db: Session, plan_minutes: dict[str, int]) -> str:
+    """Короткі поради за колесом і планом (без інструментів і без запису в історію чату)."""
+    prompt = INSIGHTS_INSTRUCTION.format(
+        wheel=build_wheel_context(db),
+        plan=", ".join(f"{cat}: {m}" for cat, m in plan_minutes.items()),
+        today_tasks=build_today_context(db),
+        upcoming=build_upcoming_context(db),
+        vision=build_vision_context(db),
+    )
+    response = _get_client().models.generate_content(
+        model=settings.gemini_model,
+        contents=prompt,
+        config=types.GenerateContentConfig(temperature=0.5),
+    )
+    return response.text or "Поки немає порад: додайте задачі зі сферами колеса."

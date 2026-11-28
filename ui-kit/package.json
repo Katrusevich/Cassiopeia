@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:server": "vite build --base /app/",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },

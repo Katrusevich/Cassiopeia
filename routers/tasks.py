@@ -10,8 +10,17 @@ from sqlalchemy.orm import Session
 
 from models.database import Priority, Status, Task, get_db
 from models.schemas import QuickTaskCreate, TaskDoneUpdate, TaskTimeLog
+from routers.views import _serialize_task
+from services.today import day_label
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
+
+
+@router.get("/all")
+def all_tasks(db: Session = Depends(get_db)):
+    """Усі завдання з дедлайном: для екранів Week / Month / Year нового інтерфейсу."""
+    tasks = db.query(Task).filter(Task.deadline.isnot(None)).all()
+    return {"tasks": [_serialize_task(t) for t in tasks]}
 
 
 @router.post("/quick-add")
@@ -75,7 +84,7 @@ def forward_task(task_id: int, db: Session = Depends(get_db)):
         task.scheduled_time = datetime.combine(new_deadline, task.scheduled_time.time())
     task.deadline = new_deadline
     task.is_today = False
-    task.reschedule_reason = "Auto-forwarded: missed deadline"
+    task.reschedule_reason = f"Pushed from {day_label(base_date)}"
     db.commit()
     return {"ok": True, "id": task.id, "new_deadline": task.deadline.isoformat()}
 
