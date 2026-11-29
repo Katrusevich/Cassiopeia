@@ -12,6 +12,18 @@ class TaskTimeLog(BaseModel):
     task_type: str | None = None
 
 
+class TaskRestore(BaseModel):
+    """Стан задачі до перенесення (його повертає /forward) — для Undo."""
+    deadline: str | None = None  # "YYYY-MM-DD"
+    scheduled_time: str | None = None  # ISO datetime
+    is_today: bool = False
+    reschedule_reason: str | None = None
+
+
+class VisionUpdate(BaseModel):
+    content: str
+
+
 class QuickTaskCreate(BaseModel):
     title: str
     is_top_task: bool = False

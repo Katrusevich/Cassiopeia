@@ -20,7 +20,8 @@ function toTask(t, date, done) {
     date,
     time: t.scheduled_time ? t.scheduled_time.slice(11, 16) : null,
     duration: t.estimated_time,
-    category: 'Personal',
+    category: t.wheel_category || 'No area', // сфера Колеса балансу, яку задав агент
+    top: t.is_top_task, // головна задача дня (Top 3) — так само, як її бачить агент
     priority: t.is_top_task ? 1 : PRIORITY[t.priority] ?? 2,
     status: done ? 'done' : 'todo',
     note: t.reschedule_reason || null, // причина переносу, напр. "Moved from 28 Nov: not done"
@@ -60,5 +61,9 @@ export function sendChat(message) {
 }
 
 export const setDone = (id, done) => getJson(`/api/tasks/${id}/done`, json('PATCH', { done }));
+/** Перенести на наступний день; у відповіді `previous` — стан до перенесення (для Undo). */
 export const forwardTask = (id) => getJson(`/api/tasks/${id}/forward`, { method: 'POST' });
+export const restoreTask = (id, previous) => getJson(`/api/tasks/${id}/restore`, json('POST', previous));
+export const fetchVision = () => getJson('/api/vision', { cache: 'no-store' }).then((d) => d.content);
+export const saveVision = (content) => getJson('/api/vision', json('PUT', { content }));
 export const quickAdd = (title) => getJson('/api/tasks/quick-add', json('POST', { title }));

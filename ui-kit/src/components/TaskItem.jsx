@@ -4,10 +4,13 @@ import { Button } from './Button.jsx';
 import { cx } from './cx.js';
 
 /** status: todo | done | forwarded. top = завдання з Top 3. */
-export function TaskItem({ title, meta, time, status = 'todo', top, onToggle, onForward }) {
+export function TaskItem({ id, title, meta, time, status = 'todo', top, onToggle, onForward }) {
   const done = status === 'done';
   return (
-    <div className={cx('cs-task', top && 'cs-task--top', done && 'cs-task--done', status === 'forwarded' && 'cs-task--forwarded')}>
+    <div
+      data-task-id={id}
+      className={cx('cs-task', top && 'cs-task--top', done && 'cs-task--done', status === 'forwarded' && 'cs-task--forwarded')}
+    >
       <button
         type="button"
         className="cs-task__check"

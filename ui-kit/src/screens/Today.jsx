@@ -13,8 +13,11 @@ export function Today({ navigate }) {
   const [title, setTitle] = useState('');
   const todays = tasks.filter((t) => t.date === today);
   const open = todays.filter((t) => t.status !== 'done').sort(byPriority);
-  const top = open.slice(0, 3);
-  const rest = [...open.slice(3), ...todays.filter((t) => t.status === 'done')];
+  // Top 3 — лише задачі, позначені головними (у живому режимі — is_top_task від агента, у демо — пріоритет 1).
+  // Звичайна задача сама в Top 3 не «піднімається», тож екран збігається з тим, що каже ШІ.
+  const isTop = (t) => t.top ?? t.priority === 1;
+  const top = open.filter(isTop).slice(0, 3);
+  const rest = [...open.filter((t) => !top.includes(t)), ...todays.filter((t) => t.status === 'done')];
   const doneCount = todays.filter((t) => t.status === 'done').length;
 
   const quickAdd = (e) => {
@@ -27,6 +30,7 @@ export function Today({ navigate }) {
   const row = (t, isTop) => (
     <TaskItem
       key={t.id}
+      id={t.id}
       top={isTop}
       title={t.title}
       meta={isTop ? `Top 3 · ${meta(t)}` : meta(t)}
@@ -50,7 +54,7 @@ export function Today({ navigate }) {
       </header>
 
       {todays.length === 0 ? (
-        <Card variant="accent" title="Nothing planned yet">
+        <Card variant="accent" titleAs="h2" title="Nothing planned yet">
           <p className="t-small t-muted">Write what’s on your mind in the chat and I’ll build the day for you.</p>
           <div className="cs-card__footer">
             <Button onClick={() => navigate('chat')}>Plan with chat</Button>
@@ -72,7 +76,13 @@ export function Today({ navigate }) {
 
           <section className="stack">
             <h2 className="t-h2">Top 3</h2>
-            {top.length ? top.map((t) => row(t, true)) : <p className="t-small t-muted">All done — enjoy your evening.</p>}
+            {top.length ? (
+              top.map((t) => row(t, true))
+            ) : (
+              <p className="t-small t-muted">
+                {open.length ? 'No main tasks yet — ask the chat to pick up to 3.' : 'All done — enjoy your evening.'}
+              </p>
+            )}
           </section>
 
           {rest.length > 0 && (

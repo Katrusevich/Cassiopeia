@@ -1,6 +1,7 @@
 """
 PATCH /api/tasks/{id}/done    — toggle the "completed" checkbox on Today panel
 POST  /api/tasks/{id}/forward — push an overdue task to the next day
+POST  /api/tasks/{id}/restore — Undo for forward (restore the previous date)
 """
 
 from datetime import date, datetime, timedelta
@@ -9,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from models.database import Priority, Status, Task, get_db
-from models.schemas import QuickTaskCreate, TaskDoneUpdate, TaskTimeLog
+from models.schemas import QuickTaskCreate, TaskDoneUpdate, TaskRestore, TaskTimeLog
 from routers.views import _serialize_task
 from services.today import day_label
 
@@ -76,6 +77,14 @@ def forward_task(task_id: int, db: Session = Depends(get_db)):
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
+    # стан до перенесення: інтерфейс поверне його в /restore, якщо натиснуть Undo
+    previous = {
+        "deadline": task.deadline.isoformat() if task.deadline else None,
+        "scheduled_time": task.scheduled_time.isoformat() if task.scheduled_time else None,
+        "is_today": task.is_today,
+        "reschedule_reason": task.reschedule_reason,
+    }
+
     today = date.today()
     base_date = task.deadline if task.deadline and task.deadline >= today else today
     new_deadline = base_date + timedelta(days=1)
@@ -86,7 +95,26 @@ def forward_task(task_id: int, db: Session = Depends(get_db)):
     task.is_today = False
     task.reschedule_reason = f"Pushed from {day_label(base_date)}"
     db.commit()
-    return {"ok": True, "id": task.id, "new_deadline": task.deadline.isoformat()}
+    return {"ok": True, "id": task.id, "new_deadline": task.deadline.isoformat(), "previous": previous}
+
+
+@router.post("/{task_id}/restore")
+def restore_task(task_id: int, payload: TaskRestore, db: Session = Depends(get_db)):
+    """Undo після перенесення: повертає дату, час і причину, які були до /forward."""
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    try:
+        task.deadline = date.fromisoformat(payload.deadline) if payload.deadline else None
+        task.scheduled_time = datetime.fromisoformat(payload.scheduled_time) if payload.scheduled_time else None
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Bad date format")
+    task.is_today = payload.is_today
+    task.reschedule_reason = payload.reschedule_reason
+    task.status = Status.done if task.completed else (Status.today if task.is_today else Status.inbox)
+    db.commit()
+    return {"ok": True, "id": task.id}
 
 
 @router.patch("/{task_id}/log-time")

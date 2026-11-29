@@ -32,6 +32,8 @@ export function Wheel({ navigate }) {
     if (live) api.fetchWheel().then(setData).catch(() => {});
   }, [live]);
   const weakest = [...data].sort((a, b) => a.value - b.value).slice(0, 3);
+  // Однакові оцінки (напр. усі 5/9, поки сфери не оцінені) — «найслабших» немає, підказуємо оцінити в чаті
+  const unrated = data.every((d) => d.value === data[0].value);
   return (
     <div className="stack stack--lg">
       <header className="screen-head">
@@ -44,24 +46,28 @@ export function Wheel({ navigate }) {
       <Card variant="elevated">
         <BalanceWheel data={data} max={WHEEL_MAX} />
         <p className="t-small t-muted" style={{ textAlign: 'center' }}>
-          {weakest[0].label} and {weakest[1].label} need attention this week.
+          {unrated
+            ? 'Rate your areas in the chat to see where to focus.'
+            : `${weakest[0].label} and ${weakest[1].label} need attention this week.`}
         </p>
       </Card>
 
-      <section className="stack">
-        <h2 className="t-h2">Priority Board</h2>
-        {weakest.map((w, i) => (
-          <Card key={w.label}>
-            <div className="row-between">
-              <span className="t-h3">{i + 1}. {w.label}</span>
-              <Badge tone={w.value <= 3 ? 'error' : 'warning'}>{w.value}/{WHEEL_MAX}</Badge>
-            </div>
-            <p className="t-small t-muted" style={{ marginTop: 'var(--space-2)' }}>
-              {wheelActions[w.label]}
-            </p>
-          </Card>
-        ))}
-      </section>
+      {!unrated && (
+        <section className="stack">
+          <h2 className="t-h2">Priority Board</h2>
+          {weakest.map((w, i) => (
+            <Card key={w.label}>
+              <div className="row-between">
+                <span className="t-h3">{i + 1}. {w.label}</span>
+                <Badge tone={w.value <= 3 ? 'error' : 'warning'}>{w.value}/{WHEEL_MAX}</Badge>
+              </div>
+              <p className="t-small t-muted" style={{ marginTop: 'var(--space-2)' }}>
+                {wheelActions[w.label]}
+              </p>
+            </Card>
+          ))}
+        </section>
+      )}
 
       {insights && (
         <Card variant="accent" title="AI insights">
@@ -87,9 +93,14 @@ export function Wheel({ navigate }) {
 }
 
 export function Vision({ navigate }) {
-  const { vision, dispatch, showToast } = useApp();
+  const { vision, saveVision, showToast } = useApp();
   const [draft, setDraft] = useState(vision);
   const empty = !draft.trim();
+  // у живому режимі зберігається в базі (/api/vision), у демо — у браузері
+  const save = () =>
+    saveVision(draft.trim())
+      .then(() => showToast({ text: 'Vision saved', tone: 'success' }))
+      .catch(() => showToast({ text: 'Could not save. Try again.', tone: 'error' }));
   return (
     <div className="stack stack--lg">
       <Back navigate={navigate} />
@@ -103,19 +114,13 @@ export function Vision({ navigate }) {
       <Field
         multiline
         rows={6}
-        aria-label="Vision and mission"
+        label="Your vision and mission"
         placeholder="What are you working toward, and why does it matter?"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         error={empty ? 'Write a few words — they will be shown every morning' : undefined}
       />
-      <Button
-        disabled={empty}
-        onClick={() => {
-          dispatch({ type: 'vision', text: draft.trim() });
-          showToast({ text: 'Vision saved', tone: 'success' });
-        }}
-      >
+      <Button disabled={empty} onClick={save}>
         Save
       </Button>
     </div>
