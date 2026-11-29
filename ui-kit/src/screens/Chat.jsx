@@ -6,7 +6,8 @@ import { fmt } from '../data/dates.js';
 import { parseMessage } from '../data/parse.js';
 import { useApp } from '../data/store.jsx';
 
-const EXAMPLE = 'Finish the report by 6 PM, call the client at 12:30 tomorrow, and gym in the evening';
+const CYRILLIC = /[а-яіїєґ]/i;
+const EXAMPLE ='Finish the report by 6 PM, call the client at 12:30 tomorrow, and gym in the evening';
 
 export function Chat({ navigate }) {
   const { messages, proposal, live, today, dispatch, showToast, refresh } = useApp();
@@ -100,7 +101,9 @@ export function Chat({ navigate }) {
           (m.role === 'assistant' ? m.text.split(/\n\s*\n/) : [m.text])
             .filter((part) => part.trim())
             .map((part, i) => (
-              <ChatMessage key={`${m.id}-${i}`} role={m.role}>
+              // інтерфейс англійський (lang="en"), а ШІ відповідає українською: позначаємо такі бульбашки,
+              // щоб скрінрідер читав їх українською вимовою
+              <ChatMessage key={`${m.id}-${i}`} role={m.role} lang={CYRILLIC.test(part) ? 'uk' : undefined}>
                 {part.trim()}
               </ChatMessage>
             )),
@@ -118,7 +121,7 @@ export function Chat({ navigate }) {
         )}
 
         {proposal && (
-          <Card variant="accent" title="Your plan">
+          <Card variant="accent" titleAs="h2" title="Your plan">
             <div className="stack">
               {proposal.length === 0 && <p className="t-small t-muted">No tasks left in the plan.</p>}
               {proposal.map((t) => (

@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from models.database import init_db
-from routers import chat, pages, tasks, views, wheel
+from routers import chat, pages, tasks, views, vision, wheel
 
 
 @asynccontextmanager
@@ -36,6 +36,7 @@ app.include_router(views.router)  # Головна сторінка (GET /)
 app.include_router(chat.router)
 app.include_router(wheel.router)  # Колесо Балансу (GET /wheel)
 app.include_router(tasks.router)  # PATCH/POST /api/tasks/{id}/...
+app.include_router(vision.router)  # GET/PUT /api/vision
 app.include_router(pages.router)  # /vision, /week, /month, /year, /tracker
 
 # 2. Монтуємо папку зі статикою (CSS, JS, зображення)

@@ -84,26 +84,31 @@ export function Month({ params = {} }) {
           {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => (
             <span key={d} className="cal__dow">{d}</span>
           ))}
-          {cells.map((d, i) =>
-            d ? (
+          {cells.map((d, i) => {
+            if (!d) return <span key={`e${i}`} />;
+            const count = tasks.filter((t) => t.date === d).length;
+            // скрінрідер чує повну дату й кількість задач, а не лише «5»
+            const label = `${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}${d === today ? ', today' : ''}, ${
+              count ? `${count} task${count === 1 ? '' : 's'}` : 'no tasks'
+            }`;
+            return (
               <button
                 key={d}
                 type="button"
                 className="cal__day"
                 data-today={d === today || undefined}
                 aria-pressed={d === selected}
+                aria-label={label}
                 onClick={() => setSelected(d)}
               >
                 {Number(d.slice(8))}
-                {tasks.some((t) => t.date === d) && <i className="cal__dot" />}
+                {count > 0 && <i className="cal__dot" aria-hidden="true" />}
               </button>
-            ) : (
-              <span key={`e${i}`} />
-            ),
-          )}
+            );
+          })}
         </div>
       </Card>
-      <Card title={fmt(selected, { weekday: 'long', day: 'numeric', month: 'long' })}>
+      <Card titleAs="h2" title={fmt(selected, { weekday: 'long', day: 'numeric', month: 'long' })}>
         <DayList date={selected} tasks={tasks} />
       </Card>
     </div>

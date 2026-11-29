@@ -138,6 +138,8 @@ export function AppProvider({ children, preset }) {
       .then((tasks) => {
         if (off) return null;
         dispatch({ type: 'live', tasks });
+        // Vision з бази (її читає й агент); порожньо — лишаємо приклад-підказку
+        api.fetchVision().then((text) => !off && text && dispatch({ type: 'vision', text })).catch(() => {});
         return api.fetchHistory();
       })
       .then((history) => {
@@ -151,6 +153,14 @@ export function AppProvider({ children, preset }) {
 
   const fail = () => showToast({ text: 'Could not reach the server. Try again.', tone: 'error' });
 
+  // Після Undo: тост змінюється на «Restored», а фокус повертається на галочку відновленої задачі
+  // (інакше фокус лишився б на зниклій кнопці Undo).
+  const restored = (t) => {
+    showToast({ text: `“${t.title}” restored`, tone: 'success' });
+    // невелика пауза: чекаємо, поки React перемалює список і задача знову з'явиться на екрані
+    setTimeout(() => document.querySelector(`[data-task-id="${t.id}"] .cs-task__check`)?.focus(), 100);
+  };
+
   // Дії над завданнями: у живому режимі йдуть у бекенд, у демо змінюють локальний стан.
   const actions = {
     toggleTask: (id) => {
@@ -159,16 +169,32 @@ export function AppProvider({ children, preset }) {
       return api.setDone(id, t.status !== 'done').then(refresh).catch(fail);
     },
     forwardTask: (t) => {
+      const pushed = (onUndo) => showToast({ text: `“${t.title}” pushed to the next slot`, action: 'Undo', onAction: onUndo });
       if (!state.live) {
         dispatch({ type: 'forward', id: t.id });
-        return showToast({ text: `“${t.title}” pushed to the next slot`, action: 'Undo', onAction: () => dispatch({ type: 'undo', id: t.id }) });
+        return pushed(() => {
+          dispatch({ type: 'undo', id: t.id });
+          restored(t);
+        });
       }
-      // Бекенд не має «скасувати перенесення», тому в живому режимі без Undo
+      // Живий режим: бекенд повертає стан до перенесення, Undo надсилає його назад (/restore)
       return api
         .forwardTask(t.id)
-        .then(refresh)
-        .then(() => showToast({ text: `“${t.title}” pushed to the next slot` }))
+        .then((r) => refresh().then(() => r.previous))
+        .then((previous) =>
+          pushed(() =>
+            api
+              .restoreTask(t.id, previous)
+              .then(refresh)
+              .then(() => restored(t))
+              .catch(fail),
+          ),
+        )
         .catch(fail);
+    },
+    saveVision: (text) => {
+      if (!state.live) return Promise.resolve(dispatch({ type: 'vision', text }));
+      return api.saveVision(text).then(() => dispatch({ type: 'vision', text }));
     },
     addQuickTask: (title) => {
       if (!state.live) {

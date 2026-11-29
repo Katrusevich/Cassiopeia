@@ -27,6 +27,7 @@ def _serialize_task(t: Task) -> dict:
         "priority": t.priority.value,
         "estimated_time": t.estimated_time,
         "is_top_task": t.is_top_task,
+        "wheel_category": t.wheel_category,  # одна з 8 сфер Колеса або None
         "reschedule_reason": t.reschedule_reason,
         "completed": t.completed,
         "deadline": t.deadline.isoformat() if t.deadline else None,
